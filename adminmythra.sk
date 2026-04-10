@@ -1,0 +1,223 @@
+# ==========================================
+# SKRIPT: Admin Mythra (Maintenance Tools)
+# Author: sanopalz
+# Version: 3.5 (Chat Input Fix & Optimized)
+# Tested on: Minecraft 1.20.1
+# ==========================================
+
+options:
+    p: &8[&c&lADMIN MYTHRA&8]
+    perm: admin.mythra
+    # Pesan saat pemain ditendang karena maintenance
+    kick_msg: &c&lMAINTENANCE BERLANGSUNG%nl%%nl%&7Server sedang dalam perbaikan oleh tim &6&lMYTHRA&7.%nl%&eSilahkan cek Discord atau kembali nanti!
+
+# ---------------------------------------------------------
+# SISTEM UTAMA (MAINTENANCE LOGIC)
+# ---------------------------------------------------------
+
+on connect:
+    if {adminmythra::maintenance} is true:
+        if player does not have permission "{@perm}":
+            kick player due to "{@kick_msg}"
+
+# ---------------------------------------------------------
+# FUNGSI UI / GUI
+# ---------------------------------------------------------
+
+function am_v35_main(p: player):
+    set {_gui} to chest inventory with 3 rows named "{@p} &7Panel Utama"
+    
+    # Background Kaca
+    loop 27 times:
+        set slot (loop-value - 1) of {_gui} to black stained glass pane named "&7"
+        
+    # Baris 1: Komunikasi & Keamanan
+    set slot 10 of {_gui} to paper named "&e&lBroadcast Pesan" with lore "&7Klik untuk membuat pesan" and "&7pengumuman di layar dan chat."
+    
+    if {adminmythra::maintenance} is not set:
+        set {adminmythra::maintenance} to false
+        
+    if {adminmythra::maintenance} is false:
+        set slot 12 of {_gui} to lever named "&a&lMaintenance: &7MATI" with lore "&7Status saat ini: &aOFF" and "" and "&eKlik untuk MENGUNCI server" and "&7(Hanya admin yang bisa masuk)."
+    else:
+        set slot 12 of {_gui} to redstone torch named "&c&lMaintenance: &aAKTIF" with lore "&7Status saat ini: &cON" and "" and "&eKlik untuk MEMBUKA server" and "&7(Pemain biasa bisa masuk kembali)."
+
+    set slot 14 of {_gui} to bucket named "&b&lClear Chat" with lore "&7Klik untuk membersihkan" and "&7seluruh pesan di chat server."
+
+    # Baris 2: Utilitas Server
+    set slot 11 of {_gui} to blaze powder named "&6&lClear Lag" with lore "&7Klik untuk menghapus semua" and "&7item yang tergeletak di tanah."
+    
+    set slot 15 of {_gui} to grass block named "&2&lSave World" with lore "&7Klik untuk memaksa server" and "&7menyimpan data dunia (Save All)."
+
+    # Baris 3: Kontrol
+    set slot 13 of {_gui} to clock named "&c&lMulai Countdown" with lore "&7Klik untuk mengatur waktu" and "&7hitung mundur sebelum aksi."
+    
+    set slot 26 of {_gui} to barrier named "&c&lTutup Menu"
+    open {_gui} to {_p}
+
+function am_v35_countdown_gui(p: player):
+    set {_gui} to chest inventory with 3 rows named "{@p} &7Pilih Waktu"
+    loop 27 times:
+        set slot (loop-value - 1) of {_gui} to black stained glass pane named "&7"
+        
+    set slot 10 of {_gui} to emerald named "&a&l10 Detik" with lore "&7Klik untuk hitung mundur cepat."
+    set slot 12 of {_gui} to gold ingot named "&e&l30 Detik" with lore "&7Klik untuk hitung mundur normal."
+    set slot 14 of {_gui} to diamond named "&b&l60 Detik" with lore "&7Klik untuk hitung mundur lambat."
+    set slot 16 of {_gui} to name tag named "&d&lWaktu Kustom" with lore "&7Klik untuk mengetik" and "&7jumlah detik sendiri."
+    
+    set slot 26 of {_gui} to arrow named "&c&lKembali"
+    open {_gui} to {_p}
+
+# ---------------------------------------------------------
+# FUNGSI EKSEKUSI BACKEND
+# ---------------------------------------------------------
+
+function am_v35_run_msg(p: player, msg: text):
+    play sound "entity.ender_dragon.growl" with volume 1 and pitch 1 to all players
+    play sound "block.note_block.pling" with volume 1 and pitch 2 to all players
+    send title "&c&l⚠ PERHATIAN ⚠" with subtitle "&f%{_msg}%" to all players for 5 seconds
+    
+    broadcast ""
+    broadcast " &8&m---------------------------------------------"
+    broadcast "            {@p}"
+    broadcast ""
+    broadcast " &7Admin &c%{_p}% &7mengumumkan:"
+    broadcast " &f&l""%{_msg}%"""
+    broadcast ""
+    broadcast " &eHarap patuhi instruksi admin!"
+    broadcast " &8&m---------------------------------------------"
+    broadcast ""
+
+function am_v35_run_cd(time: integer):
+    broadcast "{@p} &7Aksi server akan dimulai dalam &c%{_time}% detik&7."
+    
+    set {_t} to {_time}
+    loop {_time} times:
+        if {_t} <= 0:
+            stop loop
+        
+        if {_t} <= 5:
+            send title "&c&l%{_t}%" with subtitle "&7Bersiap..." to all players for 1 second
+            play sound "ui.button.click" with volume 1 and pitch 2 to all players
+        else if {_t} mod 10 is 0:
+            broadcast "{@p} &7Sisa waktu: &e%{_t}% detik&7."
+            
+        wait 1 second
+        remove 1 from {_t}
+            
+    send title "&4&lPROSES SELESAI" with subtitle "&fSistem telah diperbarui!" to all players for 3 seconds
+    play sound "entity.generic.explode" with volume 0.5 and pitch 1 to all players
+
+# ---------------------------------------------------------
+# COMMANDS
+# ---------------------------------------------------------
+
+command /adminmythra:
+    aliases: /am
+    permission: {@perm}
+    permission message: &cMaaf, anda bukan Admin Mythra!
+    trigger:
+        am_v35_main(player)
+
+# ---------------------------------------------------------
+# EVENT LISTENERS (GUI CLICK & INPUT)
+# ---------------------------------------------------------
+
+on inventory click:
+    if name of event-inventory contains "Panel Utama":
+        cancel event
+        
+        # Broadcast
+        if index of event-slot is 10:
+            close player's inventory
+            set {adminmythra::input::%player%} to "pesan"
+            send "{@p} &eKetik pesan di chat! &7(Pesan ini tidak akan terlihat orang lain)" to player
+            send "&7(Ketik '&ccancel&7' untuk membatalkan)" to player
+        
+        # Clear Lag
+        else if index of event-slot is 11:
+            set {_count} to 0
+            loop all dropped items:
+                delete loop-entity
+                add 1 to {_count}
+            broadcast "{@p} &ePembersihan selesai! &f%{_count}% &eitem sampah telah dihapus."
+            play sound "entity.item.break" with volume 1 and pitch 1 to all players
+
+        # Maintenance Toggle
+        else if index of event-slot is 12:
+            if {adminmythra::maintenance} is false:
+                set {adminmythra::maintenance} to true
+                broadcast "{@p} &c&lMAINTENANCE DIAKTIFKAN &7oleh &f%player%&7."
+                loop all players:
+                    if loop-player does not have permission "{@perm}":
+                        kick loop-player due to "{@kick_msg}"
+            else:
+                set {adminmythra::maintenance} to false
+                broadcast "{@p} &a&lMAINTENANCE DIMATIKAN &7oleh &f%player%&7."
+            am_v35_main(player) # Refresh GUI
+        
+        # Clear Chat
+        else if index of event-slot is 14:
+            close player's inventory
+            loop 100 times:
+                broadcast ""
+            broadcast "{@p} &eChat telah dibersihkan oleh &f%player%&e."
+
+        # Save World
+        else if index of event-slot is 15:
+            execute console command "save-all"
+            send "{@p} &aDunia berhasil disimpan ke database!" to player
+            play sound "block.conduit.activate" with volume 1 and pitch 2 to player
+
+        # Countdown Menu
+        else if index of event-slot is 13:
+            am_v35_countdown_gui(player)
+            
+        # Close
+        else if index of event-slot is 26:
+            close player's inventory
+
+    else if name of event-inventory contains "Pilih Waktu":
+        cancel event
+        if index of event-slot is 10:
+            close player's inventory
+            am_v35_run_cd(10)
+        else if index of event-slot is 12:
+            close player's inventory
+            am_v35_run_cd(30)
+        else if index of event-slot is 14:
+            close player's inventory
+            am_v35_run_cd(60)
+        else if index of event-slot is 16:
+            close player's inventory
+            set {adminmythra::input::%player%} to "countdown"
+            send "{@p} &eKetik jumlah detik di chat! &7(Pesan ini tidak akan terlihat orang lain)" to player
+        else if index of event-slot is 26:
+            am_v35_main(player)
+
+on chat:
+    if {adminmythra::input::%player%} is set:
+        set {_input} to message
+        cancel event # Batalkan event chat publik agar pesan tidak terkirim
+        
+        if {_input} is "cancel":
+            clear {adminmythra::input::%player%}
+            send "{@p} &cAksi dibatalkan." to player
+            stop
+            
+        if {adminmythra::input::%player%} is "pesan":
+            clear {adminmythra::input::%player%}
+            am_v35_run_msg(player, {_input})
+            stop
+            
+        else if {adminmythra::input::%player%} is "countdown":
+            set {_num} to {_input} parsed as integer
+            if {_num} is set:
+                clear {adminmythra::input::%player%}
+                am_v35_run_cd({_num})
+            else:
+                send "{@p} &cInput harus angka! Ulangi atau ketik '&ecancel&c'." to player
+            stop
+
+on quit:
+    clear {adminmythra::input::%player%}
